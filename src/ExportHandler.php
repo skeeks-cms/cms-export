@@ -7,6 +7,7 @@
  */
 namespace skeeks\cms\export;
 use skeeks\cms\base\ConfigFormInterface;
+use skeeks\cms\export\helpers\ExportPath;
 use skeeks\cms\export\helpers\ExportResult;
 use skeeks\cms\export\models\ExportTask;
 use skeeks\cms\export\widgets\ExportWidget;
@@ -58,6 +59,11 @@ abstract class ExportHandler extends Model implements ExportHandlerInterface, Co
         return ArrayHelper::merge(parent::rules(), [
             ['file_path' , 'required'],
             ['file_path' , 'string'],
+            ['file_path' , function ($attribute) {
+                if (($error = ExportPath::error($this->{$attribute})) !== null) {
+                    $this->addError($attribute, $error);
+                }
+            }],
         ]);
     }
 
@@ -77,13 +83,21 @@ abstract class ExportHandler extends Model implements ExportHandlerInterface, Co
             'data-form-reload' => 'true'
         ]);
 
-        if (file_exists($this->rootFilePath))
+        if (($error = ExportPath::error($this->file_path)) !== null)
+        {
+            echo Alert::widget([
+                'options' => [
+                    'class' => 'alert-danger',
+                ],
+                'body' => $error,
+            ]);
+        } elseif (file_exists($this->rootFilePath))
         {
             echo Alert::widget([
                 'options' => [
                     'class' => 'alert-info',
                 ],
-                'body' => "Этот файл уже есть и будет перезаписан. Полный путь: {$this->rootFilePath}",
+                'body' => "Этот файл уже есть и будет перезаписан: {$this->file_path}",
             ]);
         } else
         {
@@ -91,17 +105,22 @@ abstract class ExportHandler extends Model implements ExportHandlerInterface, Co
                 'options' => [
                     'class' => 'alert-info',
                 ],
-                'body' => "Этот файл будет создан. Полный путь: {$this->rootFilePath}",
+                'body' => "Этот файл будет создан: {$this->file_path}",
             ]);
         }
     }
 
     /**
-     * @return bool|string
+     * The full path of the export file: {@see $alias} + {@see $file_path}.
+     * The path from the task settings must stay inside the base folder and name a data file
+     * ({@see ExportPath}); otherwise nothing is read or written.
+     *
+     * @return string
+     * @throws \yii\base\InvalidConfigException
      */
     public function getRootFilePath()
     {
-        return \Yii::getAlias($this->alias  . $this->file_path);
+        return ExportPath::resolve($this->alias, $this->file_path);
     }
 
     /**
