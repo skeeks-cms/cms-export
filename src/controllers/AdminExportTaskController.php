@@ -125,7 +125,7 @@ HTML
                                 $result .= $task->component;
 
                                 $handler = $task->handler;
-                                if ($handler && \skeeks\cms\export\helpers\ExportPath::error($handler->file_path) === null && is_file($handler->rootFilePath)) {
+                                if ($handler && \skeeks\cms\export\helpers\ExportPath::error($handler->file_path, false, $handler->alias) === null && is_file($handler->rootFilePath)) {
                                     $result .= '<br>'.Html::a('Открыть файл экспорта', $handler->file_path, ['target' => '_blank', 'rel' => 'noopener', 'data-pjax' => '0']);
                                 }
 

@@ -60,7 +60,7 @@ abstract class ExportHandler extends Model implements ExportHandlerInterface, Co
             ['file_path' , 'required'],
             ['file_path' , 'string'],
             ['file_path' , function ($attribute) {
-                if (($error = ExportPath::error($this->{$attribute})) !== null) {
+                if (($error = ExportPath::error($this->{$attribute}, false, $this->alias)) !== null) {
                     $this->addError($attribute, $error);
                 }
             }],
@@ -83,7 +83,7 @@ abstract class ExportHandler extends Model implements ExportHandlerInterface, Co
             'data-form-reload' => 'true'
         ]);
 
-        if (($error = ExportPath::error($this->file_path)) !== null)
+        if (($error = ExportPath::error($this->file_path, false, $this->alias)) !== null)
         {
             echo Alert::widget([
                 'options' => [

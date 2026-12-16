@@ -17,8 +17,7 @@ use yii\base\InvalidConfigException;
  * the site data, so a path like `/../config/x.php` or `/feed.php` would let the
  * author of a task overwrite project files or create a script on the site.
  *
- * Checked by text only: `..`, hidden names, back slashes, the extension.
- * Symbolic links inside the base folder are followed as before.
+ * Pass the trusted base to check links as well. resolve() always checks both.
  */
 class ExportPath
 {
@@ -32,7 +31,7 @@ class ExportPath
      * @param bool  $isDirectory the path names a folder for generated files (no extension check)
      * @return string|null text of the problem for a person, null when the path is acceptable
      */
-    public static function error($path, bool $isDirectory = false): ?string
+    public static function error($path, bool $isDirectory = false, ?string $base = null): ?string
     {
         if (!is_string($path) || $path === '') {
             return 'Путь не указан.';
@@ -40,7 +39,7 @@ class ExportPath
         if ($path[0] !== '/' || strpos($path, '//') !== false) {
             return 'Путь должен начинаться с одного «/» и не содержать «//», например /export/file.xml.';
         }
-        if (strpos($path, "\0") !== false || strpos($path, '\\') !== false || preg_match('/[\x00-\x1F]/', $path)) {
+        if (strpos($path, ':') !== false || strpos($path, "\0") !== false || strpos($path, '\\') !== false || preg_match('/[\x00-\x1F]/', $path)) {
             return 'Путь содержит недопустимые символы.';
         }
 
@@ -51,9 +50,19 @@ class ExportPath
         if (!$segments) {
             return $isDirectory ? null : 'Не указано имя файла.';
         }
+        if ($base !== null) {
+            $current = \Yii::getAlias($base);
+            clearstatcache(true);
+        }
         foreach ($segments as $segment) {
             if ($segment === '' || $segment[0] === '.') {
                 return 'Путь не может содержать «..», «.» и имена, начинающиеся с точки.';
+            }
+            if ($base !== null) {
+                $current .= '/' . $segment;
+                if (is_link($current)) {
+                    return 'Путь выгрузки не должен содержать символических ссылок.';
+                }
             }
         }
         if ($isDirectory) {
@@ -84,10 +93,10 @@ class ExportPath
      */
     public static function resolve(string $base, $path, bool $isDirectory = false): string
     {
-        if (($error = static::error($path, $isDirectory)) !== null) {
+        if (($error = static::error($path, $isDirectory, $base)) !== null) {
             throw new InvalidConfigException('Путь к файлу экспорта не принят. '.$error);
         }
 
-        return \Yii::getAlias($base.$path);
+        return \Yii::getAlias($base) . $path;
     }
 }
